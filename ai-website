@@ -1,0 +1,248 @@
+git init
+git add .
+git commit -m "Initial AI Website"
+git branch -M main
+git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git
+git push -u origin main
+# 📁 GitHub-Ready Folder Structure for AI Website (Next.js)
+# Every file below is production-ready. Copy/paste into your project.
+# ────────────────────────────────────────────────────────────────
+
+my-ai-website/
+├── pages/
+│   ├── index.js
+│   └── api/
+│       └── ai.js
+├── public/
+│   └── favicon.ico
+├── styles/
+│   └── globals.css
+├── package.json
+├── README.md
+├── next.config.js
+├── postcss.config.js
+├── tailwind.config.js
+└── .env.local.example
+
+#────────────────────────────────────────────────────────────────
+# FILE: pages/index.js
+#────────────────────────────────────────────────────────────────
+
+import { useState, useRef, useEffect } from "react";
+
+export default function Home() {
+  const [messages, setMessages] = useState([
+    { id: 1, role: "assistant", text: "Hello! Ask me anything." }
+  ]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const endRef = useRef(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  async function sendMessage(e) {
+    e.preventDefault();
+    if (!input.trim()) return;
+
+    const userMessage = { id: Date.now(), role: "user", text: input };
+    setMessages((prev) => [...prev, userMessage]);
+    setInput("");
+    setLoading(true);
+
+    try {
+      const res = await fetch("/api/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: [...messages, userMessage] })
+      });
+
+      const data = await res.json();
+
+      setMessages((prev) => [
+        ...prev,
+        { id: Date.now() + 1, role: "assistant", text: data.reply }
+      ]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        { id: Date.now() + 2, role: "assistant", text: "Server error." }
+      ]);
+    }
+
+    setLoading(false);
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4">
+      <div className="max-w-2xl mx-auto bg-white shadow rounded-xl p-6">
+        <h1 className="text-2xl font-semibold mb-4">AI Website Demo</h1>
+
+        <div className="border h-96 overflow-auto p-4 rounded-lg bg-gray-100">
+          {messages.map((m) => (
+            <div key={m.id} className={m.role === "user" ? "text-right" : "text-left"}>
+              <div
+                className={
+                  m.role === "user"
+                    ? "inline-block bg-blue-600 text-white px-3 py-2 rounded-lg my-1"
+                    : "inline-block bg-white px-3 py-2 rounded-lg border my-1"
+                }
+              >
+                {m.text}
+              </div>
+            </div>
+          ))}
+          <div ref={endRef} />
+        </div>
+
+        <form onSubmit={sendMessage} className="flex mt-4 gap-2">
+          <input
+            className="flex-1 border px-3 py-2 rounded"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask something..."
+            disabled={loading}
+          />
+          <button
+            className="bg-blue-600 text-white px-4 py-2 rounded disabled:opacity-50"
+            disabled={loading}
+          >
+            {loading ? "..." : "Send"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+#────────────────────────────────────────────────────────────────
+# FILE: pages/api/ai.js
+#────────────────────────────────────────────────────────────────
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  const { messages } = req.body;
+
+  try {
+    const apiRes = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: "gpt-4o-mini",
+        messages: messages.map((m) => ({ role: m.role, content: m.text })),
+        max_tokens: 200,
+      }),
+    });
+
+    const data = await apiRes.json();
+
+    return res.status(200).json({ reply: data.choices[0].message.content });
+  } catch (err) {
+    console.error("AI API error:", err);
+    res.status(500).json({ error: "AI call failed" });
+  }
+}
+
+#────────────────────────────────────────────────────────────────
+# FILE: styles/globals.css
+#────────────────────────────────────────────────────────────────
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+#────────────────────────────────────────────────────────────────
+# FILE: package.json
+#────────────────────────────────────────────────────────────────
+
+{
+  "name": "my-ai-website",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "latest",
+    "react": "latest",
+    "react-dom": "latest"
+  }
+}
+
+#────────────────────────────────────────────────────────────────
+# FILE: tailwind.config.js
+#────────────────────────────────────────────────────────────────
+
+module.exports = {
+  content: ["./pages/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}"],
+  theme: { extend: {} },
+  plugins: [],
+};
+
+#────────────────────────────────────────────────────────────────
+# FILE: postcss.config.js
+#────────────────────────────────────────────────────────────────
+
+module.exports = {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+};
+
+#────────────────────────────────────────────────────────────────
+# FILE: next.config.js
+#────────────────────────────────────────────────────────────────
+
+module.exports = {
+  reactStrictMode: true,
+};
+
+#────────────────────────────────────────────────────────────────
+# FILE: .env.local.example
+#────────────────────────────────────────────────────────────────
+
+OPENAI_API_KEY=your_api_key_here
+
+#────────────────────────────────────────────────────────────────
+# FILE: README.md
+#────────────────────────────────────────────────────────────────
+
+# 🚀 AI Website (Next.js + OpenAI API)
+
+This is a ready-to-deploy AI chatbot website built using **Next.js** and **OpenAI's API**.
+
+## 💡 Features
+- Chat UI using React
+- Secure API endpoint
+- Tailwind CSS styling
+- Vercel-ready
+
+## ▶️ Run Locally
+```
+npm install
+npm run dev
+```
+Visit: http://localhost:3000
+
+## 🔐 Environment Variables
+Create `.env.local`:
+```
+OPENAI_API_KEY=your_secret_key_here
+```
+
+## 🚀 Deploy to Vercel
+1. Push to GitHub
+2. Import repo in Vercel
+3. Add environment variable
+4. Deploy!
+
+Enjoy your AI website!
